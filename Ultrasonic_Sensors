@@ -31,11 +31,11 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define TRIG_PIN GPIO_PIN_10
+#define TRIG_PIN GPIO_PIN_10 //Ορίζει ότι: το TRIG pin του HC-SR04 είναι στο PC10
 #define TRIG_PORT GPIOC
 
 #define ECHO_PIN GPIO_PIN_12
-#define ECHO_PORT GPIOC
+#define ECHO_PORT GPIOC //Ορίζει ότι: το ECHO pin είναι στο PC12
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -51,10 +51,10 @@ TIM_HandleTypeDef htim1;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-uint32_t val1 = 0;
-uint32_t val2 = 0;
-uint32_t distance = 0;
-char string[32];
+uint32_t val1 = 0; //χρόνος αρχής echo
+uint32_t val2 = 0; //χρόνος τέλους echo
+uint32_t distance = 0; //υπολογισμένη απόσταση
+char string[32]; //buffer για UART message
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -128,39 +128,41 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  uint32_t timeout;
+	  uint32_t timeout; //Μεταβλητή για timeout protection. Αν κάτι κολλήσει, το πρόγραμμα δεν θα περιμένει για πάντα
 
-	      HAL_Delay(60); // σημαντικό για HC-SR04 stability
+	      HAL_Delay(60); // Περιμένει 60ms, ο HC-SR04 θέλει μικρό διάστημα μεταξύ μετρήσεων
 
 	      /* TRIG */
-	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_RESET);
-	      HAL_Delay(2);
+	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_RESET); //Βάζει LOW το trigger
+	      HAL_Delay(2); //Μικρή σταθεροποίηση
 
-	      __HAL_TIM_SET_COUNTER(&htim1, 0);
+	      __HAL_TIM_SET_COUNTER(&htim1, 0); Μηδενίζει τον timer, οπότε η μέτρηση ξεκινά από 0
 
-	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_SET);
-	      while (__HAL_TIM_GET_COUNTER(&htim1) < 10);
-	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_RESET);
+	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_SET); Στέλνει trigger pulse, βάζει HIGH το TRIG
+	      while (__HAL_TIM_GET_COUNTER(&htim1) < 10); //Περιμένει μέχρι ο timer να φτάσει 10. Άρα κρατά HIGH το trigger για 10μs.
+	      HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_RESET); //Κλείνει το trigger pulse.
 
 	      /* WAIT HIGH */
-	      timeout = HAL_GetTick();
-	      while (HAL_GPIO_ReadPin(ECHO_PORT, ECHO_PIN) == GPIO_PIN_RESET)
-	      {
-	          if (HAL_GetTick() - timeout > 50)
+	      timeout = HAL_GetTick(); //
+	      while (HAL_GPIO_ReadPin(ECHO_PORT, ECHO_PIN) == GPIO_PIN_RESET) //Περιμένει το ECHO να γίνει HIGH
+	      {																 //Αυτό σημαίνει ότι: το ultrasonic pulse στάλθηκε και αρχίζει η επιστροφή
+
+
+	          if (HAL_GetTick() - timeout > 50) //Αν περάσουν πάνω από 50ms, το θεωρεί αποτυχία και εμφανίζει σχετικό μήνυμα
 	          {
 	              sprintf(string, "NO ECHO\r\n");
 	              HAL_UART_Transmit(&huart2, (uint8_t*)string, strlen(string), 100);
-	              goto next;
+	              goto next; //Πηγαίνει στο τέλος του loop.
 	          }
 	      }
 
-	      val1 = __HAL_TIM_GET_COUNTER(&htim1);
+	      val1 = __HAL_TIM_GET_COUNTER(&htim1); //Αποθηκεύει χρόνο αρχής echo
 
 	      /* WAIT LOW */
 	      timeout = HAL_GetTick();
 	      while (HAL_GPIO_ReadPin(ECHO_PORT, ECHO_PIN) == GPIO_PIN_SET)
 	      {
-	          if (HAL_GetTick() - timeout > 50)
+	          if (HAL_GetTick() - timeout > 50) //Αν κολλήσει HIGH, κάνει timeout και εμφανίζει σχετικό μήνυμα
 	          {
 	              sprintf(string, "ECHO TIMEOUT\r\n");
 	              HAL_UART_Transmit(&huart2, (uint8_t*)string, strlen(string), 100);
@@ -168,10 +170,10 @@ int main(void)
 	          }
 	      }
 
-	      val2 = __HAL_TIM_GET_COUNTER(&htim1);
+	      val2 = __HAL_TIM_GET_COUNTER(&htim1); //Αποθηκεύει χρόνο τέλους.
 
 	      /* DISTANCE */
-	      distance = (val2 - val1) * 0.0343 / 2;
+	      distance = (val2 - val1) * 0.0343 / 2; //Υπολογισμός απόστασης: Η ταχύτητα ήχου είναι 343 m/s=0.0343 cm/μs, αλλά ο ήχος πάει προς το αντικείμενο και πίσω, άρα διαιρούμε με 2
 
 	      sprintf(string, "%lu cm\r\n", distance);
 	      HAL_UART_Transmit(&huart2, (uint8_t*)string, strlen(string), 100);
