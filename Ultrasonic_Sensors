@@ -159,10 +159,10 @@ int main(void)
 	      val1 = __HAL_TIM_GET_COUNTER(&htim1); //Αποθηκεύει χρόνο αρχής echo
 
 	      /* WAIT LOW */
-	      timeout = HAL_GetTick();
+	      timeout = HAL_GetTick(); //Αποθηκεύει τη στιγμή (σε milliseconds) που ξεκινάω να περιμένω το ECHO.
 	      while (HAL_GPIO_ReadPin(ECHO_PORT, ECHO_PIN) == GPIO_PIN_SET)
 	      {
-	          if (HAL_GetTick() - timeout > 50) //Αν κολλήσει HIGH, κάνει timeout και εμφανίζει σχετικό μήνυμα
+	          if (HAL_GetTick() - timeout > 50) //“Αν περάσουν πάνω από 50 ms χωρίς να γίνει κάτι, κάνει timeout και εμφανίζει σχετικό μήνυμα
 	          {
 	              sprintf(string, "ECHO TIMEOUT\r\n");
 	              HAL_UART_Transmit(&huart2, (uint8_t*)string, strlen(string), 100);
